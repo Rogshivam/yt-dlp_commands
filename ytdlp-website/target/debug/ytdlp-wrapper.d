@@ -1,0 +1,1 @@
+/home/vic/Documents/ytdlp-website/target/debug/ytdlp-wrapper: /home/vic/Documents/ytdlp-website/src/json.rs /home/vic/Documents/ytdlp-website/src/main.rs /home/vic/Documents/ytdlp-website/src/ytdlp.rs /home/vic/Documents/ytdlp-website/static/app.js /home/vic/Documents/ytdlp-website/static/index.html /home/vic/Documents/ytdlp-website/static/styles.css

@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>yt-dlp Wrapper — Rust Backend &amp; PowerShell Builder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">yt</div>
+        <div>
+          <h1 class="brand-title">yt-dlp Wrapper</h1>
+          <p class="brand-subtitle">Run audio &amp; video-only downloads via Rust, or copy PowerShell commands.</p>
+        </div>
+      </div>
+
+      <div class="exec-switch" role="group" aria-label="yt-dlp executable prefix">
+        <span class="exec-label">CLI</span>
+        <button type="button" class="pill-btn is-active" data-exec="yt-dlp">yt-dlp</button>
+        <button type="button" class="pill-btn" data-exec=".\yt-dlp">.\yt-dlp</button>
+        <button type="button" class="pill-btn" data-exec=".\yt-dlp.exe">.\yt-dlp.exe</button>
+      </div>
+    </header>
+
+    <!-- Backend status bar -->
+    <div id="status-bar" class="status-bar" aria-live="polite">
+      <span class="status-chip" id="chip-backend"><span class="status-dot"></span>Checking Rust server…</span>
+      <span class="status-chip" id="chip-ytdlp" hidden><span class="status-dot"></span>yt-dlp</span>
+      <span class="status-chip" id="chip-ffmpeg" hidden><span class="status-dot"></span>FFmpeg</span>
+      <span class="status-dir" id="status-default-dir" hidden></span>
+    </div>
+
+    <main>
+      <section class="builder-card" aria-label="Command builder">
+        <div class="mode-tabs" role="tablist" aria-label="Download type">
+          <button
+            type="button"
+            role="tab"
+            id="tab-audio"
+            class="mode-tab is-active"
+            aria-selected="true"
+            aria-controls="panel-audio"
+            data-mode="audio"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 18V5l12-2v13"></path>
+              <circle cx="6" cy="18" r="3"></circle>
+              <circle cx="18" cy="16" r="3"></circle>
+            </svg>
+            Audio
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-video"
+            class="mode-tab"
+            aria-selected="false"
+            aria-controls="panel-video"
+            data-mode="video"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="5" width="15" height="14" rx="2"></rect>
+              <polygon points="17 9 22 6 22 18 17 15 17 9"></polygon>
+            </svg>
+            Video Only
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-formats"
+            class="mode-tab"
+            aria-selected="false"
+            aria-controls="panel-formats"
+            data-mode="formats"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="8" y1="6" x2="21" y2="6"></line>
+              <line x1="8" y1="12" x2="21" y2="12"></line>
+              <line x1="8" y1="18" x2="21" y2="18"></line>
+              <line x1="3" y1="6" x2="3.01" y2="6"></line>
+              <line x1="3" y1="12" x2="3.01" y2="12"></line>
+              <line x1="3" y1="18" x2="3.01" y2="18"></line>
+            </svg>
+            List Formats
+          </button>
+        </div>
+
+        <!-- Shared URL Input -->
+        <div class="field-group url-group">
+          <div class="field-label-row">
+            <label for="url-input" id="url-label" class="field-label">YouTube URL</label>
+            <div class="segmented-inline" role="group" aria-label="Link type">
+              <button type="button" class="seg-btn is-active" data-target="single" id="btn-single">Single video</button>
+              <button type="button" class="seg-btn" data-target="playlist" id="btn-playlist">Playlist</button>
+            </div>
+          </div>
+          <div class="input-with-action">
+            <input
+              id="url-input"
+              type="url"
+              class="text-input mono"
+              placeholder="https://www.youtube.com/watch?v=..."
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="button" id="clear-url-btn" class="ghost-btn" hidden>Clear</button>
+          </div>
+          <p id="url-hint" class="field-hint" hidden></p>
+        </div>
+
+        <!-- Audio Panel -->
+        <div id="panel-audio" class="mode-panel" role="tabpanel" aria-labelledby="tab-audio">
+          <div class="field-group">
+            <span class="field-label">Preset</span>
+            <div class="preset-grid">
+              <button type="button" class="preset-card" data-audio-preset="original">
+                <span class="preset-title">Best original audio</span>
+                <span class="preset-desc">Extracts native stream without MP3 conversion.</span>
+              </button>
+              <button type="button" class="preset-card" data-audio-preset="mp3">
+                <span class="preset-title">High-quality MP3</span>
+                <span class="preset-desc">Converts to MP3 with <code>--audio-quality 0</code>.</span>
+              </button>
+              <button type="button" class="preset-card is-active" data-audio-preset="mp3-cover">
+                <span class="preset-title">
+                  MP3 + Cover &amp; Metadata
+                  <span class="badge">Recommended</span>
+                </span>
+                <span class="preset-desc">Adds YouTube thumbnail and track metadata.</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="options-grid">
+            <div class="field-group">
+              <span class="field-label">Audio options</span>
+              <label class="check-row">
+                <input type="checkbox" id="audio-embed-thumb" checked />
+                <span>
+                  <strong>Embed thumbnail</strong>
+                  <small>Saves video thumbnail as cover artwork (requires FFmpeg).</small>
+                </span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" id="audio-add-metadata" checked />
+                <span>
+                  <strong>Add metadata</strong>
+                  <small>Writes title and source tags into the audio file.</small>
+                </span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" id="audio-no-playlist" />
+                <span>
+                  <strong>Ignore playlist parameter</strong> (<code>--no-playlist</code>)
+                  <small>Only downloads the single video if the link belongs to a playlist.</small>
+                </span>
+              </label>
+            </div>
+
+            <div class="field-group">
+              <label for="audio-folder" class="field-label">
+                Save folder <span class="optional">(optional)</span>
+              </label>
+              <input
+                id="audio-folder"
+                type="text"
+                class="text-input mono"
+                placeholder="D:\Music or ~/Music"
+                spellcheck="false"
+              />
+              <p class="field-hint">
+                Blank uses the server's default download folder (or current PowerShell folder). Template:
+                <code id="audio-template-preview">%(title)s.%(ext)s</code>.
+              </p>
+              <div class="quick-paths">
+                <button type="button" class="chip-btn" data-set-folder="audio" data-path="D:\Music">D:\Music</button>
+                <button type="button" class="chip-btn" data-set-folder="audio" data-path="~/Music">~/Music</button>
+                <button type="button" class="chip-btn" data-set-folder="audio" data-path="">Default folder</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Video Only Panel -->
+        <div id="panel-video" class="mode-panel" role="tabpanel" aria-labelledby="tab-video" hidden>
+          <div class="notice-bar">
+            <strong>Video only — no sound.</strong> Uses the <code>bv*</code> selector so the downloaded file has no audio track. Some formats play best in VLC.
+          </div>
+
+          <div class="field-group">
+            <div class="field-label-row">
+              <span class="field-label">Resolution</span>
+              <div class="segmented-inline" role="group" aria-label="Resolution match mode">
+                <button type="button" class="seg-btn is-active" data-res-match="<=" id="btn-match-lte">Up to (<code>&lt;=</code>)</button>
+                <button type="button" class="seg-btn" data-res-match="=" id="btn-match-eq">Exact (<code>=</code>)</button>
+              </div>
+            </div>
+
+            <div class="res-grid" role="radiogroup" aria-label="Select video resolution">
+              <button type="button" class="res-btn" data-res="144"><strong>144p</strong><span>Very low</span></button>
+              <button type="button" class="res-btn" data-res="240"><strong>240p</strong><span>Low</span></button>
+              <button type="button" class="res-btn" data-res="360"><strong>360p</strong><span>Standard</span></button>
+              <button type="button" class="res-btn" data-res="480"><strong>480p</strong><span>SD</span></button>
+              <button type="button" class="res-btn" data-res="720"><strong>720p</strong><span>HD</span></button>
+              <button type="button" class="res-btn is-active" data-res="1080"><strong>1080p</strong><span>Full HD</span></button>
+              <button type="button" class="res-btn" data-res="1440"><strong>1440p</strong><span>2K / QHD</span></button>
+              <button type="button" class="res-btn" data-res="2160"><strong>2160p</strong><span>4K / UHD</span></button>
+              <button type="button" class="res-btn res-btn-best" data-res="best"><strong>Best</strong><span><code>bv*</code></span></button>
+            </div>
+            <p class="field-hint" id="res-hint">
+              Flexible mode selects the best available video-only stream at or below 1080p.
+            </p>
+          </div>
+
+          <div class="options-grid">
+            <div class="field-group">
+              <span class="field-label">Download options</span>
+              <label class="check-row">
+                <input type="checkbox" id="video-resume" />
+                <span>
+                  <strong>Resume partial download</strong> (<code>-c</code>)
+                  <small>Continue a download that stopped halfway.</small>
+                </span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" id="video-no-playlist" />
+                <span>
+                  <strong>Ignore playlist parameter</strong> (<code>--no-playlist</code>)
+                  <small>Only downloads the single video if the link belongs to a playlist.</small>
+                </span>
+              </label>
+            </div>
+
+            <div class="field-group">
+              <label for="video-folder" class="field-label">
+                Save folder <span class="optional">(optional, uses <code>-P</code>)</span>
+              </label>
+              <input
+                id="video-folder"
+                type="text"
+                class="text-input mono"
+                placeholder="X:\YouTube\Videos or ~/Videos"
+                spellcheck="false"
+              />
+              <p class="field-hint">
+                Make sure the drive has enough free space. Template:
+                <code id="video-template-preview">%(title)s.%(ext)s</code>.
+              </p>
+              <div class="quick-paths">
+                <button type="button" class="chip-btn" data-set-folder="video" data-path="D:\YouTube\Videos">D:\YouTube\Videos</button>
+                <button type="button" class="chip-btn" data-set-folder="video" data-path="~/Videos">~/Videos</button>
+                <button type="button" class="chip-btn" data-set-folder="video" data-path="">Default folder</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- List Formats Panel -->
+        <div id="panel-formats" class="mode-panel" role="tabpanel" aria-labelledby="tab-formats" hidden>
+          <div class="formats-info">
+            <p>
+              Lists every audio and video stream available for a YouTube link using <code>-F</code>.
+              Check the <strong>RESOLUTION</strong> column (480p, 720p, 1080p, 2160p) before choosing an exact height in Video Only mode.
+            </p>
+          </div>
+        </div>
+
+        <!-- Primary Action Bar -->
+        <div class="action-bar">
+          <button type="button" id="run-btn" class="primary-btn">
+            Download Audio
+          </button>
+          <button type="button" id="cancel-btn" class="danger-outline-btn" hidden>
+            Cancel
+          </button>
+          <span id="run-hint" class="action-hint">Runs through the local Rust backend and streams live progress.</span>
+        </div>
+
+        <!-- Live Execution Log Panel -->
+        <div id="run-output-box" class="run-box" hidden aria-live="polite">
+          <div class="run-head">
+            <div class="run-head-left">
+              <span id="run-status-pill" class="run-status-pill">Running</span>
+              <span id="run-status-text" class="run-status-text"></span>
+            </div>
+            <button type="button" id="close-log-btn" class="copy-btn">Clear</button>
+          </div>
+          <div id="progress-wrap" class="progress-wrap" hidden>
+            <div class="progress-track">
+              <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+            </div>
+            <span id="progress-label" class="progress-label mono">0%</span>
+          </div>
+          <pre id="run-log" class="run-log"></pre>
+        </div>
+
+        <!-- Generated Command Output -->
+        <div class="terminal-box" aria-live="polite">
+          <div class="terminal-head">
+            <span class="terminal-title">
+              <span class="dot"></span>
+              Equivalent Windows PowerShell command
+            </span>
+            <div class="terminal-actions">
+              <button type="button" class="copy-btn" data-copy-target="command-output">
+                Copy command
+              </button>
+            </div>
+          </div>
+          <pre class="terminal-code"><code id="command-output"></code></pre>
+          <div id="command-summary" class="terminal-summary"></div>
+        </div>
+
+        <!-- Create folder helper -->
+        <div id="mkdir-box" class="helper-command" hidden>
+          <div class="helper-text">
+            <strong>PowerShell folder command:</strong>
+            <code id="mkdir-output" class="mono"></code>
+          </div>
+          <button type="button" class="copy-btn copy-btn-subtle" data-copy-target="mkdir-output">
+            Copy
+          </button>
+        </div>
+
+        <!-- Quick Actions Strip -->
+        <div class="quick-strip">
+          <button type="button" class="link-btn" id="jump-to-formats">
+            Check available formats (<code>-F</code>) first
+          </button>
+          <button type="button" class="link-btn" id="reset-defaults">
+            Reset defaults
+          </button>
+        </div>
+      </section>
+
+      <!-- Reference & Guide Section -->
+      <section class="guide-section" aria-label="Setup and reference guide">
+        <div class="guide-tabs" role="tablist" aria-label="Guide sections">
+          <button type="button" role="tab" class="guide-tab is-active" data-guide="setup" aria-selected="true">Setup &amp; Update</button>
+          <button type="button" role="tab" class="guide-tab" data-guide="reference" aria-selected="false">Quick Reference</button>
+          <button type="button" role="tab" class="guide-tab" data-guide="resolutions" aria-selected="false">Resolutions</button>
+          <button type="button" role="tab" class="guide-tab" data-guide="troubleshooting" aria-selected="false">Troubleshooting &amp; Notes</button>
+        </div>
+
+        <!-- Setup Tab -->
+        <div class="guide-panel" data-guide-panel="setup">
+          <div class="card-grid">
+            <div class="info-card">
+              <h3>1. Install yt-dlp</h3>
+              <p>Open Windows PowerShell and install via winget:</p>
+              <div class="snippet-row">
+                <code id="cmd-install-ytdlp">winget install yt-dlp.yt-dlp</code>
+                <button type="button" class="copy-btn copy-btn-subtle" data-copy-target="cmd-install-ytdlp">Copy</button>
+              </div>
+            </div>
+            <div class="info-card">
+              <h3>2. Install FFmpeg</h3>
+              <p>Required for extracting/converting audio to MP3 and embedding cover art:</p>
+              <div class="snippet-row">
+                <code id="cmd-install-ffmpeg">winget install Gyan.FFmpeg</code>
+                <button type="button" class="copy-btn copy-btn-subtle" data-copy-target="cmd-install-ffmpeg">Copy</button>
+              </div>
+            </div>
+            <div class="info-card">
+              <h3>3. Verify installation</h3>
+              <p>Close and reopen PowerShell, then confirm both tools respond:</p>
+              <div class="snippet-row">
+                <code id="cmd-verify-ytdlp">yt-dlp --version</code>
+                <button type="button" class="copy-btn copy-btn-subtle" data-copy-target="cmd-verify-ytdlp">Copy</button>
+              </div>
+              <div class="snippet-row">
+                <code id="cmd-verify-ffmpeg">ffmpeg -version</code>
+                <button type="button" class="copy-btn copy-btn-subtle" data-copy-target="cmd-verify-ffmpeg">Copy</button>
+              </div>
+            </div>
+            <div class="info-card">
+              <h3>4. Update yt-dlp</h3>
+              <p>Use winget if installed with winget, or <code>-U</code> for standalone builds:</p>
+              <div class="snippet-row">
+                <code id="cmd-update-winget">winget upgrade yt-dlp.yt-dlp</code>
+                <button type="button" class="copy-btn copy-btn-subtle" data-copy-target="cmd-update-winget">Copy</button>
+              </div>
+              <div class="snippet-row">
+                <code id="cmd-update-standalone">yt-dlp -U</code>
+                <button type="button" class="copy-btn copy-btn-subtle" data-copy-target="cmd-update-standalone">Copy</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Reference Tab -->
+        <div class="guide-panel" data-guide-panel="reference" hidden>
+          <div class="table-wrap">
+            <table class="ref-table">
+              <thead>
+                <tr>
+                  <th>Option / Command</th>
+                  <th>What it does</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>yt-dlp -F "VIDEO_URL"</code></td>
+                  <td>List all available audio and video formats</td>
+                  <td><button type="button" class="chip-btn" data-quick-cmd="formats">Use</button></td>
+                </tr>
+                <tr>
+                  <td><code>-f "bestaudio/best" -x</code></td>
+                  <td>Download best original audio without converting to MP3</td>
+                  <td><button type="button" class="chip-btn" data-quick-cmd="audio-original">Use</button></td>
+                </tr>
+                <tr>
+                  <td><code>--audio-format mp3 --audio-quality 0</code></td>
+                  <td>Convert audio to high-quality MP3</td>
+                  <td><button type="button" class="chip-btn" data-quick-cmd="audio-mp3">Use</button></td>
+                </tr>
+                <tr>
+                  <td><code>--embed-thumbnail --add-metadata</code></td>
+                  <td>Embed YouTube thumbnail as cover artwork and add tags</td>
+                  <td><button type="button" class="chip-btn" data-quick-cmd="audio-mp3-cover">Use</button></td>
+                </tr>
+                <tr>
+                  <td><code>-f "bv*"</code></td>
+                  <td>Best available video-only format (no audio)</td>
+                  <td><button type="button" class="chip-btn" data-quick-cmd="video-best">Use</button></td>
+                </tr>
+                <tr>
+                  <td><code>height=1080</code></td>
+                  <td>Request exactly 1080 pixels tall</td>
+                  <td><button type="button" class="chip-btn" data-quick-cmd="video-1080-eq">Use</button></td>
+                </tr>
+                <tr>
+                  <td><code>height&lt;=1080</code></td>
+                  <td>Best available video-only at or below 1080p</td>
+                  <td><button type="button" class="chip-btn" data-quick-cmd="video-1080-lte">Use</button></td>
+                </tr>
+                <tr>
+                  <td><code>-P "FOLDER"</code></td>
+                  <td>Choose the download destination folder</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td><code>-o "TEMPLATE"</code></td>
+                  <td>Set the output filename template</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td><code>-c</code></td>
+                  <td>Continue/resume a partially downloaded file</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td><code>--no-playlist</code></td>
+                  <td>Download only the single video if the link is part of a playlist</td>
+                  <td></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Resolutions Tab -->
+        <div class="guide-panel" data-guide-panel="resolutions" hidden>
+          <div class="table-wrap">
+            <table class="ref-table">
+              <thead>
+                <tr>
+                  <th>Resolution</th>
+                  <th>Common name</th>
+                  <th>Typical use</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>144p</strong></td><td>Very low</td><td>Very small files; poor picture quality</td><td><button type="button" class="chip-btn" data-pick-res="144">Select</button></td></tr>
+                <tr><td><strong>240p</strong></td><td>Low</td><td>Small files; basic viewing</td><td><button type="button" class="chip-btn" data-pick-res="240">Select</button></td></tr>
+                <tr><td><strong>360p</strong></td><td>Standard</td><td>Lower-quality viewing</td><td><button type="button" class="chip-btn" data-pick-res="360">Select</button></td></tr>
+                <tr><td><strong>480p</strong></td><td>SD</td><td>Reasonable quality on small screens</td><td><button type="button" class="chip-btn" data-pick-res="480">Select</button></td></tr>
+                <tr><td><strong>720p</strong></td><td>HD</td><td>Good quality</td><td><button type="button" class="chip-btn" data-pick-res="720">Select</button></td></tr>
+                <tr><td><strong>1080p</strong></td><td>Full HD (FHD)</td><td>Sharp quality for most screens</td><td><button type="button" class="chip-btn" data-pick-res="1080">Select</button></td></tr>
+                <tr><td><strong>1440p</strong></td><td>2K / QHD</td><td>Higher detail</td><td><button type="button" class="chip-btn" data-pick-res="1440">Select</button></td></tr>
+                <tr><td><strong>2160p</strong></td><td>4K / UHD</td><td>Very high detail; large files</td><td><button type="button" class="chip-btn" data-pick-res="2160">Select</button></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="panel-note">
+            YouTube does not provide every resolution for every video. If an exact height fails, switch to <code>&lt;=</code> (Up to) or run <code>-F</code> first.
+          </p>
+        </div>
+
+        <!-- Troubleshooting Tab -->
+        <div class="guide-panel" data-guide-panel="troubleshooting" hidden>
+          <div class="card-grid">
+            <div class="info-card">
+              <h3>Requested resolution unavailable</h3>
+              <p>Run <code>-F</code> to see available heights, then switch from <code>height=</code> to <code>height&lt;=</code> so yt-dlp picks the closest lower stream.</p>
+            </div>
+            <div class="info-card">
+              <h3>Not enough disk space</h3>
+              <p>Check available Windows drives before downloading 1440p or 4K video:</p>
+              <div class="snippet-row">
+                <code id="cmd-drives">Get-PSDrive -PSProvider FileSystem</code>
+                <button type="button" class="copy-btn copy-btn-subtle" data-copy-target="cmd-drives">Copy</button>
+              </div>
+            </div>
+            <div class="info-card">
+              <h3>JavaScript runtime warning</h3>
+              <p>If yt-dlp warns that no supported JavaScript runtime is installed, install Deno and restart PowerShell.</p>
+            </div>
+            <div class="info-card">
+              <h3>Audio quality &amp; FFmpeg notes</h3>
+              <p>MP3 conversion is lossy. <code>--audio-quality 0</code> gives a high-quality encode, but cannot improve the source. Converting to FLAC or WAV does not restore lost quality.</p>
+            </div>
+          </div>
+          <p class="panel-note">
+            Video-only commands intentionally omit <code>+ba</code> and <code>--merge-output-format</code> so there is no audio track. Only download content you have permission or legal rights to download.
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

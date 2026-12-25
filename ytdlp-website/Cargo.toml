@@ -1,0 +1,9 @@
+[package]
+name = "ytdlp-wrapper"
+version = "0.1.0"
+edition = "2021"
+description = "Lightweight local Rust web wrapper for yt-dlp (Audio & Video-Only)"
+
+[[bin]]
+name = "ytdlp-wrapper"
+path = "src/main.rs"
