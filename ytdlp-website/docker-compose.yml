@@ -29,4 +29,4 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - "127.0.0.1:3001:80"
+      - "3001:80"
