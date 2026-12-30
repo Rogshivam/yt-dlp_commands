@@ -143,6 +143,7 @@ async fn main() {
 
     let app = Router::new()
         .route("/api/health", get(health_handler))
+        .route("/metrics", get(metrics_handler))
         .route("/api/inspect", post(inspect_handler))
         .route("/api/download", post(download_handler))
         .route("/api/jobs/:id", get(job_status_handler))
@@ -429,4 +430,56 @@ async fn job_file_handler(
         ],
         body,
     ))
+}
+
+async fn metrics_handler(State(state): State<Arc<AppState>>) -> impl IntoResponse {
+    let mut queued = 0usize;
+    let mut running = 0usize;
+    let mut postprocessing = 0usize;
+    let mut completed = 0usize;
+    let mut error = 0usize;
+    let mut cancelled = 0usize;
+
+    for job in state.jobs.iter() {
+        match job.status.as_str() {
+            "queued" => queued += 1,
+            "running" => running += 1,
+            "postprocessing" => postprocessing += 1,
+            "completed" => completed += 1,
+            "error" => error += 1,
+            "cancelled" => cancelled += 1,
+            _ => {}
+        }
+    }
+
+    let active = queued + running + postprocessing;
+    let cache_entries = state.inspect_cache.entry_count();
+
+    let body = format!(
+        "# HELP ytdlp_up Whether the yt-dlp backend is up.\n\
+         # TYPE ytdlp_up gauge\n\
+         ytdlp_up 1\n\
+         # HELP ytdlp_active_jobs Currently active download jobs.\n\
+         # TYPE ytdlp_active_jobs gauge\n\
+         ytdlp_active_jobs {active}\n\
+         # HELP ytdlp_jobs_by_status Jobs currently tracked by status.\n\
+         # TYPE ytdlp_jobs_by_status gauge\n\
+         ytdlp_jobs_by_status{{status=\"queued\"}} {queued}\n\
+         ytdlp_jobs_by_status{{status=\"running\"}} {running}\n\
+         ytdlp_jobs_by_status{{status=\"postprocessing\"}} {postprocessing}\n\
+         ytdlp_jobs_by_status{{status=\"completed\"}} {completed}\n\
+         ytdlp_jobs_by_status{{status=\"error\"}} {error}\n\
+         ytdlp_jobs_by_status{{status=\"cancelled\"}} {cancelled}\n\
+         # HELP ytdlp_inspect_cache_entries Number of cached inspect responses.\n\
+         # TYPE ytdlp_inspect_cache_entries gauge\n\
+         ytdlp_inspect_cache_entries {cache_entries}\n"
+    );
+
+    (
+        [(
+            header::CONTENT_TYPE,
+            "text/plain; version=0.0.4; charset=utf-8",
+        )],
+        body,
+    )
 }
