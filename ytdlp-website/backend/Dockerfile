@@ -11,7 +11,7 @@ RUN mkdir src && echo "fn main() {}" > src/main.rs \
 COPY src ./src
 RUN touch src/main.rs && cargo build --release -j 1
 
-# Stage 2: Runtime with yt-dlp and ffmpeg
+# Stage 2: Runtime
 FROM debian:bookworm-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -19,9 +19,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     ffmpeg \
     python3 \
-    && curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp \
+    python3-pip \
+    nodejs \
+    && curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp \
+       -o /usr/local/bin/yt-dlp \
     && chmod a+rx /usr/local/bin/yt-dlp \
+    && python3 -m pip install --break-system-packages \
+       bgutil-ytdlp-pot-provider==2.0.2 \
     && rm -rf /var/lib/apt/lists/*
+
+COPY yt-dlp.conf /etc/yt-dlp.conf
 
 WORKDIR /app
 COPY --from=builder /app/target/release/ytdlp-backend /usr/local/bin/ytdlp-backend
