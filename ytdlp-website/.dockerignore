@@ -1,0 +1,25 @@
+# Git & VCS
+.git/
+.gitignore
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Build artifacts & dependencies
+backend/target/
+**/target/
+frontend/node_modules/
+**/node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Logs & temp files
+*.log
+ytdlp_web_jobs/
+downloads/
+*.part
+*.ytdl
+.DS_Store
+Thumbs.db

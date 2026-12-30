@@ -1,0 +1,39 @@
+# Environment variables (never commit .env files)
+.env
+.env.*
+!.env.example
+!.env.template
+
+# Rust / Backend
+backend/target/
+**/target/
+**/*.rs.bk
+*.pdb
+
+# Node / Frontend
+frontend/node_modules/
+**/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+*.tsbuildinfo
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Temporary downloads & media artifacts
+ytdlp_web_jobs/
+downloads/
+*.part
+*.ytdl
+*.temp
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
