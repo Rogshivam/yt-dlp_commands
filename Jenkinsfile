@@ -34,7 +34,7 @@ pipeline {
             steps {
                 sh '''
                     for i in $(seq 1 15); do
-                        if curl -fsS http://127.0.0.1:8081/api/health | grep -q '"ok":true'; then
+                        if docker exec ytdlp-backend curl -fsS http://127.0.0.1:8080/api/health | grep -q '"ok":true'; then
                             echo "Backend health check passed"
                             break
                         fi
@@ -44,8 +44,8 @@ pipeline {
                         fi
                         sleep 2
                     done
-                    curl -fsS http://127.0.0.1:3001/ > /dev/null
-                    curl -fsS http://127.0.0.1:8081/metrics | grep -q 'ytdlp_up 1'
+                    docker exec ytdlp-frontend wget -qO- http://127.0.0.1:80/ > /dev/null
+                    docker exec ytdlp-backend curl -fsS http://127.0.0.1:8080/metrics | grep -q 'ytdlp_up 1'
                     echo "Frontend and Prometheus metrics checks passed"
                 '''
             }
